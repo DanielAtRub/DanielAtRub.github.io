@@ -739,4 +739,114 @@ document.addEventListener('DOMContentLoaded', () => {
             unlockAchievement('final');
         }
     }
+
+    /* ===================================================== */
+    /* PROJECT IMAGE GALLERIES / LIGHTBOX                    */
+    /* ===================================================== */
+    (function initProjectGalleries() {
+        const containers = document.querySelectorAll('#portfolio-grid .image-container');
+        if (!containers.length) return;
+
+        // The modal is shared, but every card keeps its own independent image set.
+        const lightbox = document.createElement('div');
+        lightbox.className = 'gallery-lightbox';
+        lightbox.id = 'gallery-lightbox';
+        lightbox.setAttribute('aria-hidden', 'true');
+        lightbox.innerHTML = `
+            <div class="gallery-lightbox__dialog" role="dialog" aria-modal="true" aria-label="Image gallery">
+                <button class="gallery-lightbox__close" type="button" aria-label="Close gallery">&times;</button>
+                <button class="gallery-lightbox__nav gallery-lightbox__prev" type="button" aria-label="Previous image">&#10094;</button>
+                <figure class="gallery-lightbox__figure">
+                    <img class="gallery-lightbox__image" alt="">
+                    <figcaption class="gallery-lightbox__caption"></figcaption>
+                </figure>
+                <button class="gallery-lightbox__nav gallery-lightbox__next" type="button" aria-label="Next image">&#10095;</button>
+                <div class="gallery-lightbox__counter" aria-live="polite"></div>
+            </div>`;
+        document.body.appendChild(lightbox);
+
+        const modalImage = lightbox.querySelector('.gallery-lightbox__image');
+        const caption = lightbox.querySelector('.gallery-lightbox__caption');
+        const counter = lightbox.querySelector('.gallery-lightbox__counter');
+        const closeButton = lightbox.querySelector('.gallery-lightbox__close');
+        const prevButton = lightbox.querySelector('.gallery-lightbox__prev');
+        const nextButton = lightbox.querySelector('.gallery-lightbox__next');
+        let activeImages = [];
+        let activeIndex = 0;
+        let previousFocus = null;
+
+        function showImage(index) {
+            if (!activeImages.length) return;
+            activeIndex = (index + activeImages.length) % activeImages.length;
+            const source = activeImages[activeIndex];
+            modalImage.src = source.currentSrc || source.src;
+            modalImage.alt = source.alt || 'Project screenshot';
+            caption.textContent = source.alt || '';
+            counter.textContent = `${activeIndex + 1} / ${activeImages.length}`;
+            const multiple = activeImages.length > 1;
+            prevButton.hidden = !multiple;
+            nextButton.hidden = !multiple;
+            counter.hidden = !multiple;
+        }
+
+        function openGallery(images, index) {
+            activeImages = images;
+            previousFocus = document.activeElement;
+            showImage(index);
+            lightbox.classList.add('is-open');
+            lightbox.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('gallery-no-scroll');
+            closeButton.focus();
+        }
+
+        function closeGallery() {
+            if (!lightbox.classList.contains('is-open')) return;
+            lightbox.classList.remove('is-open');
+            lightbox.setAttribute('aria-hidden', 'true');
+            document.body.classList.remove('gallery-no-scroll');
+            modalImage.removeAttribute('src');
+            if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
+        }
+
+        containers.forEach(container => {
+            const images = Array.from(container.querySelectorAll('img'));
+            if (!images.length) return;
+
+            const cardImages = images;
+            const controls = document.createElement('div');
+            controls.className = 'gallery-thumbnails';
+            controls.setAttribute('aria-label', 'Project images');
+
+            cardImages.forEach((img, index) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'gallery-thumbnail';
+                button.setAttribute('aria-label', `Open image ${index + 1}: ${img.alt || 'Project screenshot'}`);
+                button.title = img.alt || `Image ${index + 1}`;
+                img.setAttribute('loading', img.getAttribute('loading') || 'lazy');
+                const thumbnailImage = img.cloneNode(true);
+                thumbnailImage.removeAttribute('id');
+                thumbnailImage.classList.add('gallery-card-image');
+                button.appendChild(thumbnailImage);
+                button.addEventListener('click', () => openGallery(cardImages, index));
+                controls.appendChild(button);
+            });
+
+            container.parentNode.insertBefore(controls, container.nextSibling);
+        });
+
+        closeButton.addEventListener('click', closeGallery);
+        prevButton.addEventListener('click', () => showImage(activeIndex - 1));
+        nextButton.addEventListener('click', () => showImage(activeIndex + 1));
+        lightbox.addEventListener('click', event => {
+            if (event.target === lightbox) closeGallery();
+        });
+        document.addEventListener('keydown', event => {
+            if (!lightbox.classList.contains('is-open')) return;
+            if (event.key === 'Escape') closeGallery();
+            else if (event.key === 'ArrowLeft') showImage(activeIndex - 1);
+            else if (event.key === 'ArrowRight') showImage(activeIndex + 1);
+        });
+    })();
+
 });
